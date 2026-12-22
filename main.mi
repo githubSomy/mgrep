@@ -1,24 +1,41 @@
 module main
 
-func main() {
-    if argCount() != 3 {
-        eprint("Usage: mgrep <pattern> <file>")
-        exit(1)
-    }
-
-    pattern := argAt(1)
-    filePath := argAt(2)
-
-    rows, ok := readLines(filePath)
+func searchFiles(pattern string, path string, showFilePath bool = false) {
+    rows, ok := readLines(path)
 
     if not ok {
-        eprint("Error: could not read {filePath}")
-        exit(1)
+        eprint("Error: could not read {path}")
+        return
     }
 
     for i, line in rows {
         if contains(line, pattern) {
-            println("{i + 1}: {line}")
+            if showFilePath == true { println("{path}:{i + 1}: {line}")} else { println("{i + 1}: {line}")}
         }
+    }
+}
+
+func main() {
+    if argCount() != 3 {
+        eprint("Usage: mgrep <pattern> <file>\nExample: mgrep hi text.txt")
+        exit(1)
+    }
+
+    pattern := argAt(1)
+    path := argAt(2)
+
+    if isFile(path) {
+        searchFiles(pattern, path)
+    } else if isDir(path) {
+        for i, item in walkDir(path) {
+            fullPath := pathJoin(path, item)
+            if isFile(fullPath) {
+                searchFiles(pattern, fullPath, true)
+            } else {
+                continue
+            }
+        }
+    } else {
+        eprint("Error: could not find any file or folder with that name")
     }
 }
