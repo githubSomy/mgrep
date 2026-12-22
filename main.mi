@@ -1,6 +1,6 @@
 module main
 
-func searchFiles(pattern string, path string, showFilePath bool = false) {
+func searchFiles(pattern string, path string, showFilePath bool = false, ignoreCases bool = false) {
     rows, ok := readLines(path)
 
     if not ok {
@@ -8,34 +8,53 @@ func searchFiles(pattern string, path string, showFilePath bool = false) {
         return
     }
 
+    target := if ignoreCases { toLower(pattern) } else { pattern }
+
     for i, line in rows {
-        if contains(line, pattern) {
+        lineic := if ignoreCases { toLower(line) } else { line }
+        if contains(lineic, target) {
             if showFilePath == true { println("{path}:{i + 1}: {line}")} else { println("{i + 1}: {line}")}
         }
     }
 }
 
 func main() {
-    if argCount() != 3 {
-        eprint("Usage: mgrep <pattern> <file>\nExample: mgrep hi text.txt")
+    if argCount() < 3 or argCount() > 4 {
+        eprintln("Usage: mgrep <pattern> <file> [-i]\nExample: mgrep hi text.txt")
         exit(1)
     }
 
     pattern := argAt(1)
     path := argAt(2)
+    ignoreCases := argCount() == 4 and argAt(3) == "-i"
+
+    if argAt(3) != "" and argAt(3) != "-i" {
+        eprintln("You typed {argAt(3)} insted of -i. Please retry command in this format: mgrep {pattern} {path} -i")
+        exit(1)
+    }
+
+    t0 := clockNs()
 
     if isFile(path) {
-        searchFiles(pattern, path)
+        searchFiles(pattern, path, false, ignoreCases)
     } else if isDir(path) {
+        mut files array[string] = []
         for i, item in walkDir(path) {
             fullPath := pathJoin(path, item)
             if isFile(fullPath) {
-                searchFiles(pattern, fullPath, true)
+                files = append(files, fullPath)
             } else {
                 continue
             }
         }
+
+        parallelFor(i64(len(files)), func(i i64){
+                searchFiles(pattern, files[i], true, ignoreCases)
+        })
     } else {
         eprint("Error: could not find any file or folder with that name")
     }
+
+    elapsedMs := (clockNs() - t0) / 1000000
+    println("Done in {elapsedMs}ms")
 }
