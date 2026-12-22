@@ -7,6 +7,8 @@
 
 - **Single-File & Recursive Search** — Search inside a specific file or traverse entire directory trees automatically.
 - **Native Performance** — Compiled directly to machine code through Mirai and LLVM with zero runtime overhead.
+- **Multithreaded Scanning** — Parallelizes file searches across all CPU cores.
+- **Case-Insensitive Search (-i)** — Optional flag to ignore uppercase/lowercase differences.
 
 ## 📦 Build & Install
 
@@ -21,13 +23,14 @@ mirai build main.mi -o mgrep
 ## 🚀 Usage
 
 ```bash
-mgrep <pattern> <path>
+mgrep <pattern> <path> [-i]
 ```
 
 | Argument | Description | Example |
 | :--- | :--- | :--- |
-| `<pattern>` | Text substring to search for | `"mirai"` |
+| `<pattern>` | Text substring to search for | `"mirai"` or `mirai` |
 | `<path>` | Target file or directory path | `./src` or `text.txt` |
+| `[-i]` | Optional case-insensitive search flag | `-i` |
 
 ### Examples
 
@@ -43,13 +46,19 @@ $ mgrep mirai ./mgrep
 ./mgrep/text.txt:2: mirai
 ./mgrep/text.txt:4: mirai mirai
 ./mgrep/text.txt:5: mirai
+
+# Case-insensitive search
+$ mgrep MIRAI text.txt -i
+2: mirai
+5: MIRAI
+6: MiRaI
 ```
 
 ## 🗺️ Roadmap
 
 - [x] **`v0.1.0`** — Single-file pattern search with line numbers
 - [x] **`v0.2.0`** — Recursive directory traversal
-- [ ] **`v0.3.0`** — Case-insensitive search (`-i`) & multithreaded scanning (`parallelFor`)
+- [x] **`v0.3.0`** — Case-insensitive search (`-i`) & multithreaded scanning (`parallelFor`)
 - [ ] **`v0.4.0`** — Highlighted terminal matches & `.gitignore` support
 
 ## 📄 License
