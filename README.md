@@ -9,6 +9,8 @@
 - **Native Performance** — Compiled directly to machine code through Mirai and LLVM with zero runtime overhead.
 - **Multithreaded Scanning** — Parallelizes file searches across all CPU cores.
 - **Case-Insensitive Search (-i)** — Optional flag to ignore uppercase/lowercase differences.
+- **Highlighted Matches** — Color-coded terminal output (magenta file paths, green line numbers, bold red matches).
+- **Automatic .gitignore Filtering** — Respects local .gitignore rules alongside built-in binary and cache exclusions.
 
 ## 📦 Build & Install
 
@@ -59,7 +61,9 @@ $ mgrep MIRAI text.txt -i
 - [x] **`v0.1.0`** — Single-file pattern search with line numbers
 - [x] **`v0.2.0`** — Recursive directory traversal
 - [x] **`v0.3.0`** — Case-insensitive search (`-i`) & multithreaded scanning (`parallelFor`)
-- [ ] **`v0.4.0`** — Highlighted terminal matches & `.gitignore` support
+- [x] **`v0.4.0`** — Highlighted terminal matches & `.gitignore` support
+- [ ] **`v0.5.0`** — Flexible flag parser (`-c`, `-l`, `--no-color`) & atomic match summary
+- [ ] **`v0.6.0`** — Unit test suite (`mirai test`), whole-word (`-w`), and context lines (`-C`)
 
 ## 📄 License
 

@@ -13,9 +13,92 @@ func searchFiles(pattern string, path string, showFilePath bool = false, ignoreC
     for i, line in rows {
         lineic := if ignoreCases { toLower(line) } else { line }
         if contains(lineic, target) {
-            if showFilePath == true { println("{path}:{i + 1}: {line}")} else { println("{i + 1}: {line}")}
+            coloredLine := highlight(line, pattern, ignoreCases)
+            if showFilePath == true {
+                println("\e[35m{path}\e[0m:\e[32m{i + 1}\e[0m: {coloredLine}")
+            } else {
+                println("\e[32m{i + 1}\e[0m: {coloredLine}")
+            }
         }
     }
+}
+
+func shouldIgnore(item string, ignoredDirs array[string], ignoredExts array[string]) bool {
+    for dir in ignoredDirs {
+        if item == dir or startsWith(item, dir + "/") or startsWith(item, dir + "\\") {
+            return true
+        }
+    }
+
+    ext := toLower(fileExt(item))
+
+    if includes(ignoredExts, ext) {
+        return true
+    }
+
+    return false
+}
+
+func highlight(line string, pattern string, ignoreCases bool) string {
+    target := if ignoreCases { toLower(pattern) } else { pattern }
+    haystack := if ignoreCases { toLower(line) } else { line }
+
+    patLen := strLen(pattern)
+    mut pos i64 = 0
+    mut result := ""
+
+    for {
+        idx := strIndexFrom(haystack, target, pos)
+
+        if idx == -1 {
+            result += substr(line, pos, strLen(line) - pos)
+            break
+        }
+
+        result += substr(line, pos, idx - pos)
+
+        matched := substr(line, idx, patLen)
+
+        result += "\e[1;31m" + matched + "\e[0m"
+        pos = idx + patLen
+    }
+
+    return result
+}
+
+func loadGitIgnore(dirPath string) (array[string], array[string]) {
+    mut extraDirs array[string] = []
+    mut extraExts array[string] = []
+
+    giPath := pathJoin(dirPath, ".gitignore")
+
+    if not isFile(giPath) { return extraDirs, extraExts }
+
+    rows, ok := readLines(giPath)
+
+    if not ok {
+        eprintln("Error: could not find any file or folder with that name")
+        return extraDirs, extraExts
+    }
+
+    for rawLines in rows {
+        line := trim(rawLines)
+
+        if line == "" or startsWith(line, "#") { continue }
+
+        if startsWith(line, "*") {
+            extraExts = append(extraExts, toLower(stripPrefix(line, "*")))
+            continue
+        }
+
+        noEndSlash := stripSuffix(line, "/")
+        cleanName := stripPrefix(noEndSlash, "/")
+        if cleanName != "" {
+            extraDirs = append(extraDirs, cleanName)
+        }
+    }
+
+    return extraDirs, extraExts
 }
 
 func main() {
@@ -28,6 +111,8 @@ func main() {
     path := argAt(2)
     ignoreCases := argCount() == 4 and argAt(3) == "-i"
 
+    if pattern == "" { eprintln("Error: pattern cannot be empty"); exit(1) }
+
     if argAt(3) != "" and argAt(3) != "-i" {
         eprintln("You typed {argAt(3)} insted of -i. Please retry command in this format: mgrep {pattern} {path} -i")
         exit(1)
@@ -39,7 +124,11 @@ func main() {
         searchFiles(pattern, path, false, ignoreCases)
     } else if isDir(path) {
         mut files array[string] = []
-        for i, item in walkDir(path) {
+        giDirs, giExts := loadGitIgnore(path)
+        ignoredDirs := concatArrays([".git", ".vscode", ".idea", "node_modules", "__pycache__", ".venv", "venv", "target", "dist", "build", "bin", "obj", ".mirai"], giDirs)
+        ignoredExts := concatArrays([".exe", ".dll", ".o", ".vsix", ".zip", ".tar", ".gz", ".7z", ".rar", ".png", ".jpg", ".jpeg", ".gif", ".pdf"], giExts)
+        for item in walkDir(path) {
+            if shouldIgnore(item, ignoredDirs, ignoredExts) { continue }
             fullPath := pathJoin(path, item)
             if isFile(fullPath) {
                 files = append(files, fullPath)
@@ -48,13 +137,19 @@ func main() {
             }
         }
 
-        parallelFor(i64(len(files)), func(i i64){
-                searchFiles(pattern, files[i], true, ignoreCases)
-        })
+        if len(files) < 24 {
+            for f in files {
+                searchFiles(pattern, f, true, ignoreCases)
+            }
+        } else {
+            parallelFor(i64(len(files)), func(i i64){
+                    searchFiles(pattern, files[i], true, ignoreCases)
+            })
+        }
     } else {
-        eprint("Error: could not find any file or folder with that name")
+        eprintln("Error: could not find any file or folder with that name")
     }
 
     elapsedMs := (clockNs() - t0) / 1000000
-    println("Done in {elapsedMs}ms")
+    eprintln("Done in {elapsedMs}ms")
 }
