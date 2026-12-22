@@ -1,6 +1,24 @@
 module main
 
 func main() {
-    text, ok := readFile("text.txt")
-    print(text)
+    if argCount() != 3 {
+        eprint("Usage: mgrep <pattern> <file>")
+        exit(1)
+    }
+
+    pattern := argAt(1)
+    filePath := argAt(2)
+
+    rows, ok := readLines(filePath)
+
+    if not ok {
+        eprint("Error: could not read {filePath}")
+        exit(1)
+    }
+
+    for i, line in rows {
+        if contains(line, pattern) {
+            println("{i + 1}: {line}")
+        }
+    }
 }
