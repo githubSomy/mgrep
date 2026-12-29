@@ -1,25 +1,42 @@
 module main
 
 func searchFiles(pattern string, path string, showFilePath bool = false, ignoreCases bool = false) {
-    rows, ok := readLines(path)
+    content, ok := readFile(path)
 
     if not ok {
-        eprint("Error: could not read {path}")
+        eprintln("Error: could not read {path}")
         return
     }
 
     target := if ignoreCases { toLower(pattern) } else { pattern }
 
+    if not ignoreCases {
+        if not contains(content, target) { return }
+    } else {
+        if not contains(toLower(content), target) { return }
+    }
+
+    rows := split(content, "\n")
+    mut sb := newStringBuilder()
+
     for i, line in rows {
-        lineic := if ignoreCases { toLower(line) } else { line }
+        cleanLine := stripSuffix(line, "\r")
+        lineic := if ignoreCases { toLower(cleanLine) } else { cleanLine }
         if contains(lineic, target) {
-            coloredLine := highlight(line, pattern, ignoreCases)
+            coloredLine := highlight(cleanLine, pattern, ignoreCases)
             if showFilePath == true {
-                println("\e[35m{path}\e[0m:\e[32m{i + 1}\e[0m: {coloredLine}")
+                sb.append("\e[35m{path}\e[0m:\e[32m{i + 1}\e[0m: {coloredLine}\n")
             } else {
-                println("\e[32m{i + 1}\e[0m: {coloredLine}")
+                sb.append("\e[32m{i + 1}\e[0m: {coloredLine}\n")
             }
         }
+    }
+
+    output := sb.build()
+    sb.free()
+
+    if output != "" {
+        print(output)
     }
 }
 
@@ -45,23 +62,26 @@ func highlight(line string, pattern string, ignoreCases bool) string {
 
     patLen := strLen(pattern)
     mut pos i64 = 0
-    mut result := ""
+    mut sb := newStringBuilder()
 
     for {
         idx := strIndexFrom(haystack, target, pos)
 
         if idx == -1 {
-            result += substr(line, pos, strLen(line) - pos)
+            sb.append(substr(line, pos, strLen(line) - pos))
             break
         }
 
-        result += substr(line, pos, idx - pos)
+        sb.append(substr(line, pos, idx - pos))
 
         matched := substr(line, idx, patLen)
 
-        result += "\e[1;31m" + matched + "\e[0m"
+        sb.append("\e[1;31m{matched}\e[0m")
         pos = idx + patLen
     }
+
+    result := sb.build()
+    sb.free()
 
     return result
 }
@@ -77,7 +97,7 @@ func loadGitIgnore(dirPath string) (array[string], array[string]) {
     rows, ok := readLines(giPath)
 
     if not ok {
-        eprintln("Error: could not find any file or folder with that name")
+        eprintln("Error: could not read {giPath}")
         return extraDirs, extraExts
     }
 
@@ -114,7 +134,7 @@ func main() {
     if pattern == "" { eprintln("Error: pattern cannot be empty"); exit(1) }
 
     if argAt(3) != "" and argAt(3) != "-i" {
-        eprintln("You typed {argAt(3)} insted of -i. Please retry command in this format: mgrep {pattern} {path} -i")
+        eprintln("You typed {argAt(3)} instead of -i. Please retry command in this format: mgrep {pattern} {path} -i")
         exit(1)
     }
 
@@ -137,7 +157,7 @@ func main() {
             }
         }
 
-        if len(files) < 24 {
+        if len(files) < 6 {
             for f in files {
                 searchFiles(pattern, f, true, ignoreCases)
             }
