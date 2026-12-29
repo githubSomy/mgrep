@@ -1,0 +1,75 @@
+name: Build and Release mgrep
+
+on:
+  push:
+    tags:
+      - 'v*' # Triggers automatically whenever you push a tag like v1.0.0
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-amd64
+            out_name: mgrep-linux-amd64
+          - os: macos-latest
+            target: darwin-arm64
+            out_name: mgrep-macos-arm64
+          - os: windows-latest
+            target: windows-amd64
+            out_name: mgrep-windows-amd64.exe
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Mirai & build (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: |
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            sudo apt-get update && sudo apt-get install -y clang lld
+          fi
+          curl -fsSL https://mirailang.vercel.app/install.sh | MIRAI_BASE=https://mirailang.vercel.app sh
+          export PATH="$HOME/.mirai/bin:$HOME/.local/bin:$PATH"
+          mirai build main.mi -release
+          mv main "${{ matrix.out_name }}"
+
+      - name: Install Mirai & build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:MIRAI_BASE='https://mirailang.vercel.app'; irm https://mirailang.vercel.app/install.ps1 | iex
+          $env:Path = "$env:USERPROFILE\.mirai\bin;$env:LOCALAPPDATA\mirai\bin;$env:Path"
+          mirai toolchain install
+          mirai build main.mi -release
+          Move-Item -Path "main.exe" -Destination "${{ matrix.out_name }}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.out_name }}
+          path: ${{ matrix.out_name }}
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all built binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create Release and attach binaries
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*
