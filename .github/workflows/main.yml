@@ -19,9 +19,6 @@ jobs:
           - os: ubuntu-latest
             target: linux-amd64
             out_name: mgrep-linux-amd64
-          - os: macos-latest
-            target: darwin-arm64
-            out_name: mgrep-macos-arm64
           - os: windows-latest
             target: windows-amd64
             out_name: mgrep-windows-amd64.exe
@@ -36,19 +33,19 @@ jobs:
           if [ "${{ runner.os }}" = "Linux" ]; then
             sudo apt-get update && sudo apt-get install -y clang lld
           fi
-          curl -fsSL https://mirailang.vercel.app/install.sh | MIRAI_BASE=https://mirailang.vercel.app sh
+          curl -fsSL https://mirailang.dev/install.sh | MIRAI_BASE=https://mirailang.dev sh
           export PATH="$HOME/.mirai/bin:$HOME/.local/bin:$PATH"
-          mirai build main.mi -release
+          mirai build main.mi -release -o mgrep
           mv main "${{ matrix.out_name }}"
 
       - name: Install Mirai & build (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $env:MIRAI_BASE='https://mirailang.vercel.app'; irm https://mirailang.vercel.app/install.ps1 | iex
+          $env:MIRAI_BASE='https://mirailang.dev'; irm https://mirailang.dev/install.ps1 | iex
           $env:Path = "$env:USERPROFILE\.mirai\bin;$env:LOCALAPPDATA\mirai\bin;$env:Path"
           mirai toolchain install
-          mirai build main.mi -release
+          mirai build main.mi -release -o mgrep
           Move-Item -Path "main.exe" -Destination "${{ matrix.out_name }}"
 
       - name: Upload artifact
